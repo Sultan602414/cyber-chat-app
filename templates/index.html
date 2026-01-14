@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Encryption Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(1.2);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-wrapper">
+        <!-- LEFT PANEL: Chat Interface -->
+        <div class="container chat-panel">
+            <header>
+                <h1>{{ instance_name or 'SECURE CHAT' }}</h1>
+                <div id="status-bar">
+                    <span style="opacity: 0.7;">●</span> <span id="status-text">Disconnected</span>
+                </div>
+            </header>
+
+            <div id="chat-window">
+                <div id="messages">
+                    <!-- Messages appear here -->
+                </div>
+            </div>
+
+            <div id="input-area">
+                <input type="text" id="msg-input" placeholder="Type a secure message..."
+                    onkeypress="handleKeyPress(event)">
+                <button id="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Crypto Visualization -->
+        <div class="container debug-panel">
+            <header>
+                <h2>CRYPTO INTERNAL LOG</h2>
+            </header>
+
+            <div class="config-section">
+                <h3 style="margin: 0 0 10px 0; color: #00cccc; font-size: 0.9rem;">🔑 YOUR ENCRYPTION KEY</h3>
+                <label for="manual-key" style="color: #aaa; font-size: 0.85rem;">
+                    Enter your own 64-character hex key (256-bit AES):
+                </label>
+                <input type="text" id="manual-key" placeholder="e.g., aaaa... or leave blank to auto-generate"
+                    maxlength="64">
+                <div style="font-size: 0.75rem; color: #666; margin: 5px 0;">
+                    💡 Tip: Use a custom key for full control, or auto-generate for convenience
+                </div>
+                <button id="connect-btn" onclick="connectToServer()">🔐 Connect & Establish Secure Channel</button>
+            </div>
+
+            <div class="session-info">
+                <strong>Current AES Key:</strong> <span id="aes-key-display">Not Established</span>
+            </div>
+
+            <div id="debug-window">
+                <!-- Log messages appear here -->
+                <div class="log-entry system">[System] Ready to connect...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var socket = io();
+
+        socket.on('status', function (data) {
+            var statusText = document.getElementById('status-text');
+            var statusBar = document.getElementById('status-bar');
+            statusText.innerText = data.status;
+
+            if (data.status.includes('Connected')) {
+                statusText.style.color = '#00ff41';
+                statusText.style.textShadow = '0 0 10px rgba(0, 255, 65, 0.8)';
+                statusBar.querySelector('span').style.color = '#00ff41';
+                statusBar.querySelector('span').style.animation = 'pulse 1.5s ease-in-out infinite';
+                document.getElementById('connect-btn').disabled = true;
+                document.getElementById('manual-key').disabled = true;
+            } else {
+                statusText.style.color = '#ff4444';
+                statusText.style.textShadow = '0 0 10px rgba(255, 68, 68, 0.8)';
+                statusBar.querySelector('span').style.color = '#ff4444';
+                statusBar.querySelector('span').style.animation = 'none';
+            }
+        });
+
+        socket.on('session_conf', function (data) {
+            document.getElementById('aes-key-display').innerText = data.aes_key;
+        });
+
+        socket.on('message', function (data) {
+            var msgDiv = document.createElement('div');
+            msgDiv.classList.add('message');
+            msgDiv.classList.add(data.type); // 'sent' or 'received'
+            msgDiv.innerText = data.msg;
+            document.getElementById('messages').appendChild(msgDiv);
+            document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+        });
+
+        socket.on('debug_log', function (data) {
+            var logDiv = document.createElement('div');
+            logDiv.classList.add('log-entry');
+            logDiv.innerText = data.msg;
+            document.getElementById('debug-window').appendChild(logDiv);
+            document.getElementById('debug-window').scrollTop = document.getElementById('debug-window').scrollHeight;
+        });
+
+        function connectToServer() {
+            var manualKey = document.getElementById('manual-key').value;
+            socket.emit('connect_server', { 'manual_key': manualKey });
+        }
+
+        function sendMessage() {
+            var input = document.getElementById('msg-input');
+            var msg = input.value;
+            if (msg.trim() !== "") {
+                socket.emit('send_message', { 'msg': msg });
+                input.value = "";
+            }
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+
+</html>

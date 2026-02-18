@@ -1,12 +1,12 @@
+import eventlet
+eventlet.monkey_patch()
+
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit, disconnect
 import socket
 import threading
-import eventlet
 import binascii
 from crypto_utils import load_public_key, generate_aes_key, encrypt_rsa, encrypt_aes, decrypt_aes
-
-eventlet.monkey_patch()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'secret!'
